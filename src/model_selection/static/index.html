@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Model selection decision tool</title>
+<style>
+:root{--bg:#fff;--ink:#14171c;--mute:#5d6672;--line:#e3e6eb;--card:#f5f6f8;--acc:#0a5cff}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1217;--ink:#eef1f5;--mute:#9aa4b2;--line:#262c36;--card:#171c24}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:32px 20px}h1{font-size:32px;margin:0 0 4px}h2{font-size:20px;margin:28px 0 10px}
+.mute{color:var(--mute)}.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:28px}
+@media(max-width:800px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border-radius:14px;padding:18px}
+.w{display:grid;grid-template-columns:150px 1fr 48px;gap:10px;align-items:center;margin:8px 0}
+input[type=range]{width:100%}table{width:100%;border-collapse:collapse}th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left}
+th{font-size:13px;color:var(--mute)}td.n{text-align:right;font-variant-numeric:tabular-nums}
+.bar{height:10px;border-radius:6px;background:var(--acc)}.verdict{font-size:20px;font-weight:700;margin:10px 0}
+button{font:inherit;padding:10px 16px;border-radius:999px;border:0;background:var(--ink);color:var(--bg);cursor:pointer}
+input[type=number]{width:80px;font:inherit;padding:4px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.scroll{overflow-x:auto}
+</style>
+</head>
+<body>
+<main>
+  <h1 id="title">Model selection decision tool</h1>
+  <p class="mute">Rank options with TOPSIS. Weights start from the stakeholders' AHP judgements; move the sliders to see how robust the choice is. Sample data is illustrative.</p>
+  <div class="grid">
+    <section class="card"><h2>Priorities</h2><div id="weights"></div><p id="ahp" class="small mute"></p><button id="reset" type="button">Reset to AHP weights</button></section>
+    <section class="card"><h2>Recommendation</h2><div class="verdict" id="verdict">Loading</div>
+      <table><thead><tr><th>#</th><th>Option</th><th>Score</th><th class="n">Wins when priorities shift</th></tr></thead><tbody id="rank"></tbody></table>
+      <h2>What would change the answer</h2><ul id="flips" class="mute"></ul></section>
+  </div>
+  <h2>Options</h2>
+  <div class="scroll"><table><thead id="oh"></thead><tbody id="ob"></tbody></table></div>
+</main>
+<script>
+{
+let problem=null,ahpWeights=null,timer=null;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+async function rank(useWeights){
+  const body={...problem};
+  if(useWeights){body.weights=useWeights;delete body.pairwise}
+  const r=await fetch('/rank',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const out=await r.json();
+  if(!r.ok){$('verdict').textContent=out.detail||'Error';return}
+  if(!ahpWeights){ahpWeights=out.weights;drawSliders(out.weights);
+    if(out.ahp)$('ahp').textContent=`AHP consistency ratio ${out.ahp.consistency_ratio} (${out.ahp.is_consistent?'consistent':'inconsistent: revisit judgements'})`}
+  $('verdict').textContent=out.ranking[0].name+': '+out.verdict;
+  $('rank').innerHTML=out.ranking.map(o=>`<tr><td>${o.rank}</td><td>${esc(o.name)}</td><td><div class="bar" style="width:${Math.round(o.score*100)}%"></div><span class="mute">${o.score.toFixed(3)}</span></td><td class="n">${Math.round(o.win_probability*100)}%</td></tr>`).join('');
+  $('flips').innerHTML=out.flip_points.length?out.flip_points.map(f=>`<li>If <b>${esc(f.criterion)}</b> weight moves from ${f.current_weight} to ${f.flips_at_weight}, <b>${esc(f.new_winner)}</b> wins</li>`).join(''):'<li>No single priority change flips the winner.</li>';
+}
+function drawSliders(w){
+  $('weights').innerHTML=problem.criteria.map(c=>`<div class="w"><label for="w_${c.key}">${esc(c.label)}</label><input type="range" min="0" max="1" step="0.01" id="w_${c.key}" value="${w[c.key]}"><span id="v_${c.key}">${(+w[c.key]).toFixed(2)}</span></div>`).join('');
+}
+function currentWeights(){const w={};problem.criteria.forEach(c=>w[c.key]=+$('w_'+c.key).value);return w}
+function drawOptions(){
+  $('oh').innerHTML='<tr><th>Option</th>'+problem.criteria.map(c=>`<th>${esc(c.label)}${c.unit?' ('+esc(c.unit)+')':''}</th>`).join('')+'</tr>';
+  $('ob').innerHTML=problem.options.map((o,i)=>'<tr><td>'+esc(o.name)+'</td>'+problem.criteria.map(c=>`<td><input type="number" step="any" data-o="${i}" data-c="${c.key}" value="${o.values[c.key]}"></td>`).join('')+'</tr>').join('');
+}
+$('weights').addEventListener('input',e=>{const k=e.target.id.slice(2);$('v_'+k).textContent=(+e.target.value).toFixed(2);clearTimeout(timer);timer=setTimeout(()=>rank(currentWeights()),150)});
+$('ob').addEventListener('change',e=>{const t=e.target;if(!t.dataset.o)return;problem.options[+t.dataset.o].values[t.dataset.c]=parseFloat(t.value)||0;rank(currentWeights())});
+$('reset').addEventListener('click',()=>{drawSliders(ahpWeights);rank(ahpWeights)});
+fetch('/sample').then(r=>r.json()).then(p=>{problem=p;$('title').textContent=p.title;drawOptions();rank(null)});
+}
+</script>
+</body>
+</html>

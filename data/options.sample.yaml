@@ -1,0 +1,56 @@
+# ILLUSTRATIVE SAMPLE DATA. These are not real benchmark or price figures.
+# Replace every value with numbers you have measured or sourced (and note the
+# source and date in `notes`) before using the output for a real decision.
+title: Choosing an LLM for a UK bank's complaint triage assistant
+
+criteria:
+  - key: cost
+    label: Cost per 1M tokens (blended)
+    benefit: false
+    unit: GBP
+  - key: quality
+    label: Quality on our golden set
+    benefit: true
+    unit: "% correct"
+  - key: latency
+    label: p50 latency
+    benefit: false
+    unit: seconds
+  - key: residency
+    label: UK or EU data residency available
+    benefit: true
+    unit: "0 to 1"
+  - key: vendor_risk
+    label: Vendor and lock in risk
+    benefit: false
+    unit: "1 low to 5 high"
+
+options:
+  - name: Frontier model A (US hosted API)
+    values: {cost: 8.0, quality: 91, latency: 2.4, residency: 0.5, vendor_risk: 3}
+    notes: Sample values
+  - name: Mid tier model B (EU region)
+    values: {cost: 1.2, quality: 84, latency: 1.1, residency: 1.0, vendor_risk: 2}
+    notes: Sample values
+  - name: Small fast model C
+    values: {cost: 0.3, quality: 72, latency: 0.5, residency: 1.0, vendor_risk: 2}
+    notes: Sample values
+  - name: Open weights model D (self hosted)
+    values: {cost: 2.0, quality: 80, latency: 1.8, residency: 1.0, vendor_risk: 1}
+    notes: Sample values, cost includes estimated hosting
+
+# Either give direct weights...
+# weights: {cost: 0.25, quality: 0.35, latency: 0.10, residency: 0.20, vendor_risk: 0.10}
+
+# ...or pairwise judgements from a stakeholder workshop (Saaty scale 1 to 9):
+pairwise:
+  quality>cost: 2
+  quality>latency: 4
+  quality>residency: 1
+  quality>vendor_risk: 3
+  cost>latency: 2
+  residency>cost: 2
+  cost>vendor_risk: 1
+  residency>latency: 3
+  vendor_risk>latency: 2
+  residency>vendor_risk: 2
