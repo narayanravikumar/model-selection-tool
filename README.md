@@ -85,3 +85,5 @@ CI runs all three on every push.
 - [ADR 0001: TOPSIS for ranking, AHP for weights](docs/decisions/0001-topsis-and-ahp.md)
 - [ADR 0002: Implement the methods directly instead of using a library](docs/decisions/0002-own-implementation.md)
 - [ADR 0003: Report stability, not just a ranking](docs/decisions/0003-report-stability.md)
+
+  
